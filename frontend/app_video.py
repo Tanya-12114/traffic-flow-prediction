@@ -128,7 +128,7 @@ video { border-radius: 12px; border: 1px solid var(--edge); background: #000; }
 .hero .viz-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.2rem; }
 .hero .viz-head b { font-family: 'Sora', sans-serif; font-size: 0.92rem; color: var(--ink); font-weight: 600; }
 .hero .viz-head span { font-size: 0.74rem; color: var(--muted); }
-.hero .viz svg { width: 100%; height: auto; max-height: 175px; display: block; }
+.hero .viz svg { width: 100%; height: auto; display: block; }
 .fc-obs  { stroke-dasharray: 1; stroke-dashoffset: 1; animation: fc-draw 2.2s ease-out 0.3s forwards; }
 .fc-pred { opacity: 0; animation: fc-fade 0.9s ease-out 2.2s forwards; }
 @keyframes fc-draw { to { stroke-dashoffset: 0; } }
@@ -250,6 +250,35 @@ button[data-testid="stBaseButton-secondary"]:hover { border-color: var(--line); 
 .rec { color: var(--bad); font-weight: 700; font-size: 0.72rem; letter-spacing: .1em; display: inline-flex; align-items: center; gap: .35rem; }
 .rec .dot { animation: pulse-r 1.4s ease-in-out infinite; }
 @keyframes pulse-r { 0%,100% { opacity: 1; } 50% { opacity: .25; } }
+
+/* hero v2 */
+.hero::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .55;
+    background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+    background-size: 38px 38px; -webkit-mask-image: radial-gradient(ellipse at 30% 40%, #000 0%, transparent 72%); mask-image: radial-gradient(ellipse at 30% 40%, #000 0%, transparent 72%); }
+.hero > * { position: relative; }
+.hero > .road { position: absolute; }
+.hero .hero-title em { background-size: 200% 100%; animation: shine 5s ease-in-out infinite; background-image: linear-gradient(90deg, #FFB400, #ff7a00, #FFD369, #FFB400); }
+@keyframes shine { 0%,100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+.hero .viz { background: linear-gradient(180deg, rgba(14,18,24,.88), rgba(8,10,14,.92)); border: 1px solid #2B3442;
+    box-shadow: 0 24px 60px rgba(0,0,0,.55), 0 0 0 1px rgba(255,180,0,.06), inset 0 1px 0 rgba(255,255,255,.05); padding: 0.9rem 1rem 0.7rem; backdrop-filter: blur(6px); }
+.hero .viz-head { margin-bottom: 0.6rem; align-items: center; }
+.hero .lgs { display: flex; gap: 0.9rem; }
+.hero .lg { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.72rem; color: var(--muted); }
+.hero .lg i { width: 16px; height: 3px; border-radius: 2px; background: #E8ECF2; display: inline-block; }
+.hero .lg i.d { background: repeating-linear-gradient(90deg, #FFB400 0 5px, transparent 5px 8px); }
+.hero .viz svg.scene { max-height: none; border-radius: 10px; margin-bottom: 0.6rem; }
+.hero .viz svg.chart { max-height: none; }
+.veh { animation-name: drive; animation-timing-function: linear; animation-iteration-count: infinite; transform: translateX(-120px); }
+@keyframes drive { from { transform: translateX(-120px); } to { transform: translateX(700px); } }
+.lane { animation: lanemove 1.2s linear infinite; }
+@keyframes lanemove { to { stroke-dashoffset: -32; } }
+.scan { animation: scan 4.5s linear infinite; }
+@keyframes scan { from { transform: translateX(-60px); } to { transform: translateX(620px); } }
+.rec { animation: pulse-r 1.4s ease-in-out infinite; }
+.now-ring { transform-box: fill-box; transform-origin: center; animation: ring 2s ease-out infinite; }
+@keyframes ring { 0% { transform: scale(1); opacity: .9; } 100% { transform: scale(3.2); opacity: 0; } }
+.fc-area { opacity: 0; animation: fc-fade 1.2s ease-out .9s forwards; }
+@media (prefers-reduced-motion: reduce) { .veh, .lane, .scan, .rec, .now-ring, .hero .hero-title em { animation: none; } .veh { transform: translateX(260px); } .fc-area { animation: none; opacity: 1; } }
 </style>
 """, unsafe_allow_html=True)
 
@@ -273,25 +302,48 @@ st.markdown("""
 <div class="steps"><span class="step"><i>1</i>Add a video source</span><span class="step"><i>2</i>Detect &amp; track vehicles</span><span class="step"><i>3</i>Forecast density</span></div>
 </div>
 <div class="viz">
-<div class="viz-head"><b>Density forecast</b><span>Illustrative example</span></div>
-<svg viewBox="0 0 620 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Illustration of traffic density over time with a forecast">
-<rect x="20" y="15" width="520" height="70" fill="#ef4444" opacity="0.07"/>
-<rect x="20" y="85" width="520" height="70" fill="#f59e0b" opacity="0.07"/>
-<rect x="20" y="155" width="520" height="70" fill="#22c55e" opacity="0.07"/>
-<text x="550" y="54" fill="#8B95A5" font-size="12">High</text>
-<text x="550" y="124" fill="#8B95A5" font-size="12">Moderate</text>
-<text x="550" y="194" fill="#8B95A5" font-size="12">Low</text>
-<line x1="20" y1="225" x2="540" y2="225" stroke="#252C37" stroke-width="1"/>
-<line x1="330" y1="15" x2="330" y2="225" stroke="#3A4453" stroke-width="1" stroke-dasharray="4 4"/>
-<text x="26" y="243" fill="#8B95A5" font-size="12">Past</text>
-<text x="336" y="243" fill="#FFB400" font-size="12">Forecast</text>
-<g class="fc-pred">
-<path d="M330,72 C370,52 400,32 440,52 S510,98 540,84 L540,138 C515,150 475,104 440,94 C400,84 370,76 330,72 Z" fill="#FFB400" opacity="0.14"/>
-<path d="M330,72 C370,62 400,45 440,70 S510,120 540,110" fill="none" stroke="#FFB400" stroke-width="3" stroke-dasharray="7 6" stroke-linecap="round"/>
-<circle cx="540" cy="110" r="5" fill="#FFB400"/>
+<div class="viz-head"><b>Live detection &amp; forecast</b><span class="lgs"><span class="lg"><i></i>Observed</span><span class="lg"><i class="d"></i>Forecast</span></span></div>
+<svg class="scene" viewBox="0 0 620 136" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Animated road scene with vehicles being detected and tracked">
+<defs><clipPath id="sc"><rect width="620" height="136" rx="10"/></clipPath>
+<linearGradient id="road" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0E1218"/><stop offset="1" stop-color="#080A0E"/></linearGradient></defs>
+<g clip-path="url(#sc)">
+<rect width="620" height="136" fill="url(#road)"/>
+<line x1="0" y1="45" x2="620" y2="45" stroke="#3A4453" stroke-width="2" stroke-dasharray="18 14" class="lane"/>
+<line x1="0" y1="90" x2="620" y2="90" stroke="#3A4453" stroke-width="2" stroke-dasharray="18 14" class="lane"/>
+<g transform="translate(0,9)"><g class="veh" style="animation-duration:9s;animation-delay:0s"><rect x="0" y="14" width="40" height="20" rx="5" fill="#3b82f6"/><rect x="23" y="17" width="10" height="14" rx="2" fill="#bfdbfe" opacity="0.75"/><rect x="-4" y="10" width="48" height="28" rx="4" fill="none" stroke="#FFB400" stroke-width="1.5"/><rect x="-4" y="-1" width="52" height="11" rx="2" fill="#FFB400"/><text x="1" y="7.5" font-size="8" font-weight="700" fill="#14110A">car 0.94</text></g><g class="veh" style="animation-duration:11s;animation-delay:4.5s"><rect x="0" y="14" width="58" height="20" rx="5" fill="#f97316"/><rect x="34" y="17" width="15" height="14" rx="2" fill="#fed7aa" opacity="0.75"/><rect x="-4" y="10" width="66" height="28" rx="4" fill="none" stroke="#FFB400" stroke-width="1.5"/><rect x="-4" y="-1" width="62" height="11" rx="2" fill="#FFB400"/><text x="1" y="7.5" font-size="8" font-weight="700" fill="#14110A">truck 0.88</text></g><g class="veh" style="animation-duration:7.5s;animation-delay:1.5s"><rect x="0" y="57" width="40" height="20" rx="5" fill="#60a5fa"/><rect x="23" y="60" width="10" height="14" rx="2" fill="#dbeafe" opacity="0.75"/><rect x="-4" y="53" width="48" height="28" rx="4" fill="none" stroke="#FFB400" stroke-width="1.5"/><rect x="-4" y="42" width="52" height="11" rx="2" fill="#FFB400"/><text x="1" y="50.5" font-size="8" font-weight="700" fill="#14110A">car 0.91</text></g><g class="veh" style="animation-duration:12s;animation-delay:6s"><rect x="0" y="57" width="70" height="20" rx="5" fill="#a855f7"/><rect x="41" y="60" width="18" height="14" rx="2" fill="#e9d5ff" opacity="0.75"/><rect x="-4" y="53" width="78" height="28" rx="4" fill="none" stroke="#FFB400" stroke-width="1.5"/><rect x="-4" y="42" width="52" height="11" rx="2" fill="#FFB400"/><text x="1" y="50.5" font-size="8" font-weight="700" fill="#14110A">bus 0.90</text></g><g class="veh" style="animation-duration:8.5s;animation-delay:3s"><rect x="0" y="100" width="38" height="20" rx="5" fill="#3b82f6"/><rect x="22" y="103" width="10" height="14" rx="2" fill="#bfdbfe" opacity="0.75"/><rect x="-4" y="96" width="46" height="28" rx="4" fill="none" stroke="#FFB400" stroke-width="1.5"/><rect x="-4" y="85" width="52" height="11" rx="2" fill="#FFB400"/><text x="1" y="93.5" font-size="8" font-weight="700" fill="#14110A">car 0.96</text></g><g class="veh" style="animation-duration:6.5s;animation-delay:0.5s"><rect x="0" y="103" width="22" height="14" rx="5" fill="#14b8a6"/><rect x="13" y="106" width="6" height="8" rx="2" fill="#99f6e4" opacity="0.75"/><rect x="-4" y="99" width="30" height="22" rx="4" fill="none" stroke="#FFB400" stroke-width="1.5"/><rect x="-4" y="88" width="57" height="11" rx="2" fill="#FFB400"/><text x="1" y="96.5" font-size="8" font-weight="700" fill="#14110A">moto 0.81</text></g><g class="veh" style="animation-duration:10s;animation-delay:7s"><rect x="0" y="100" width="40" height="20" rx="5" fill="#93c5fd"/><rect x="23" y="103" width="10" height="14" rx="2" fill="#dbeafe" opacity="0.75"/><rect x="-4" y="96" width="48" height="28" rx="4" fill="none" stroke="#FFB400" stroke-width="1.5"/><rect x="-4" y="85" width="52" height="11" rx="2" fill="#FFB400"/><text x="1" y="93.5" font-size="8" font-weight="700" fill="#14110A">car 0.93</text></g>
 </g>
-<path class="fc-obs" pathLength="1" d="M20,190 C60,180 80,150 110,155 S160,205 190,172 S250,92 290,100 S320,70 330,72" fill="none" stroke="#E8ECF2" stroke-width="3" stroke-linecap="round"/>
-<circle cx="330" cy="72" r="5" fill="#E8ECF2"/>
+<rect x="0" y="0" width="620" height="136" fill="none" stroke="#252C37" stroke-width="1"/>
+<rect class="scan" x="0" y="0" width="60" height="136" fill="url(#sg)"/>
+</g>
+<defs><linearGradient id="sg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFB400" stop-opacity="0"/><stop offset="1" stop-color="#FFB400" stop-opacity="0.16"/></linearGradient></defs>
+<circle class="rec" cx="16" cy="124" r="3.5" fill="#ef4444"/>
+<text x="26" y="127" font-size="9" fill="#AEB7C6" letter-spacing="1.2">TRACKING</text>
+</svg>
+<svg class="chart" viewBox="0 0 620 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Traffic density over time with a forecast">
+<defs>
+<linearGradient id="og" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E8ECF2" stop-opacity="0.22"/><stop offset="1" stop-color="#E8ECF2" stop-opacity="0"/></linearGradient>
+<linearGradient id="pg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFB400"/><stop offset="1" stop-color="#ff7a00"/></linearGradient>
+</defs>
+<rect x="20" y="8" width="520" height="56" fill="#ef4444" opacity="0.08"/>
+<rect x="20" y="64" width="520" height="56" fill="#f59e0b" opacity="0.08"/>
+<rect x="20" y="120" width="520" height="56" fill="#22c55e" opacity="0.08"/>
+<g stroke="#1E2530" stroke-width="1"><line x1="20" y1="64" x2="540" y2="64"/><line x1="20" y1="120" x2="540" y2="120"/></g>
+<text x="550" y="40" fill="#ef4444" font-size="11" font-weight="600">High</text>
+<text x="550" y="96" fill="#f59e0b" font-size="11" font-weight="600">Moderate</text>
+<text x="550" y="152" fill="#22c55e" font-size="11" font-weight="600">Low</text>
+<line x1="20" y1="176" x2="540" y2="176" stroke="#252C37"/>
+<line x1="330" y1="8" x2="330" y2="176" stroke="#3A4453" stroke-dasharray="4 4"/>
+<text x="26" y="193" fill="#8B95A5" font-size="11">Past</text>
+<text x="336" y="193" fill="#FFB400" font-size="11" font-weight="600">Forecast ▸</text>
+<path class="fc-area" d="M20,150 C60,142 80,118 110,122 S160,160 190,134 S250,72 290,78 S320,52 330,54 L330,176 L20,176 Z" fill="url(#og)"/>
+<g class="fc-pred">
+<path d="M330,54 C370,36 400,20 440,38 S510,76 540,66 L540,112 C515,122 475,84 440,76 C400,68 370,60 330,54 Z" fill="#FFB400" opacity="0.15"/>
+<path d="M330,54 C370,44 400,30 440,52 S510,92 540,84" fill="none" stroke="url(#pg)" stroke-width="3.2" stroke-dasharray="7 6" stroke-linecap="round"/>
+<circle cx="540" cy="84" r="5" fill="#ff7a00"/>
+</g>
+<path class="fc-obs" pathLength="1" d="M20,150 C60,142 80,118 110,122 S160,160 190,134 S250,72 290,78 S320,52 330,54" fill="none" stroke="#E8ECF2" stroke-width="3" stroke-linecap="round"/>
+<circle class="now-ring" cx="330" cy="54" r="6" fill="none" stroke="#FFB400" stroke-width="2"/>
+<circle cx="330" cy="54" r="5" fill="#E8ECF2"/>
 </svg>
 </div>
 <div class="road"></div>
