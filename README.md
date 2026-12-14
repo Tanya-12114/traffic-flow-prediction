@@ -34,10 +34,16 @@ streamlit run frontend/app_video.py
 
 | Tab | What it does |
 |-----|-------------|
-| YouTube | Download a traffic video from YouTube and run full pipeline |
-| Upload Video | Upload a local video file and run full pipeline |
-| GNN Fusion | Simulate multi-camera road network density fusion |
-| Live Camera | Real-time stream from webcam, RTSP, or looped video file |
+| Video Link | Paste any public video link, fetch it and run the full pipeline (also has a library of saved clips) |
+| Upload | Upload a local video file and run the full pipeline |
+| Live Monitor | Real-time feed from a video link, looped video file, RTSP/HTTP camera or webcam |
+| Network Fusion | Simulate multi-camera road network density fusion |
+
+No live CCTV? Paste a traffic video link in **Live Monitor** — it plays as a simulated live camera
+(recordings loop, live streams run as-is). If the stream can't be opened directly, a local copy is
+fetched and looped automatically.
+
+The UI uses a dark theme defined in `.streamlit/config.toml`.
 
 ## Live Stream Features
 - Per-frame vehicle type counts (cars, trucks, buses, motorcycles)
