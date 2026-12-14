@@ -346,7 +346,6 @@ def settings_panel(key_prefix):
                                 key=f"{key_prefix}_rsz")
     use_flow = st.checkbox("Optical flow channel", value=True, key=f"{key_prefix}_flow")
     epochs   = st.slider("Training epochs",  5,  50, 15, key=f"{key_prefix}_ep")
-    return clip_len, fps_keep, resize_h, use_flow, epochs
 
     st.markdown("##### :material/manage_search: Detection (YOLO11)")
     use_yolo  = st.checkbox("Enable YOLO11", value=True, key=f"{key_prefix}_yolo")
@@ -356,7 +355,8 @@ def settings_panel(key_prefix):
                              ["n — nano (fastest)", "s — small", "m — medium"],
                              index=0, key=f"{key_prefix}_sz",
                              disabled=not use_yolo)[0]
-    return use_yolo, yolo_conf, yolo_size
+
+    return clip_len, fps_keep, resize_h, use_flow, epochs, use_yolo, yolo_conf, yolo_size
 
 
 def show_vehicle_counts(unique_counts, counts_per_frame, summary):
@@ -816,7 +816,7 @@ with tab_upload:
                 clip_len, fps_keep, resize_h, use_flow, epochs, use_yolo, yolo_conf, yolo_size = \
                     settings_panel("up")
 
-    with st.container():
+    with col_r:
         if vid_file is None:
             empty_state("upload", "Drop in a traffic clip",
                         "Upload a recording from your own camera or archive and run the full pipeline on it.",
@@ -837,36 +837,29 @@ with tab_upload:
 # ── Network Fusion ────────────────────────────────────────────
 # ── GNN Fusion ────────────────────────────────────────────────
 with tab_gnn:
-    c_setup, c_cams = st.columns([1, 3])
-    with c_setup.container(border=True):
+    col_l, col_r = st.columns([1, 2])
+    with col_l:
         st.markdown("#### :material/hub: Road Network Setup")
         st.caption("Each camera = node. Cameras within the distance threshold = connected.")
         n_cams   = st.slider("Number of cameras", 2, 6, 3, key="gnn_n")
         max_dist = st.slider("Connection threshold (km)", 0.5, 10.0, 2.0, key="gnn_d")
 
-    cam_data = []
-    with c_cams.container(border=True):
-        st.markdown("#### :material/videocam: Cameras")
-        per_row = 3
-        for r0 in range(0, n_cams, per_row):
-            row_cols = st.columns(per_row)
-            for j in range(per_row):
-                i = r0 + j
-                if i >= n_cams:
-                    break
-                with row_cols[j].expander(f":material/videocam: Camera {i+1}", expanded=(i == 0)):
-                    lat  = st.number_input("Latitude",  value=round(28.61+i*0.015,4),
-                                           key=f"lat{i}", format="%.4f")
-                    lon  = st.number_input("Longitude", value=round(77.20+i*0.015,4),
-                                           key=f"lon{i}", format="%.4f")
-                    dens = st.slider("Current density", 0.0, 1.0, round(0.2+i*0.2,1),
-                                     key=f"dens{i}", step=0.05)
-                    cam_data.append({"lat":lat,"lon":lon,"density":dens})
+        st.markdown("---")
+        cam_data = []
+        for i in range(n_cams):
+            with st.expander(f":material/videocam: Camera {i+1}", expanded=(i == 0)):
+                lat  = st.number_input("Latitude",  value=round(28.61+i*0.015,4),
+                                       key=f"lat{i}", format="%.4f")
+                lon  = st.number_input("Longitude", value=round(77.20+i*0.015,4),
+                                       key=f"lon{i}", format="%.4f")
+                dens = st.slider("Current density", 0.0, 1.0, round(0.2+i*0.2,1),
+                                 key=f"dens{i}", step=0.05)
+                cam_data.append({"lat":lat,"lon":lon,"density":dens})
 
         run_gnn = st.button(":material/play_arrow: Run GNN Fusion", type="primary", key="run_gnn",
                             **S)
 
-    with st.container():
+    with col_r:
         if run_gnn:
             locs       = [{"lat":c["lat"],"lon":c["lon"]} for c in cam_data]
             raw_dens   = [c["density"] for c in cam_data]
@@ -915,7 +908,7 @@ with tab_gnn:
                 st.map(pd.DataFrame([{"lat":c["lat"],"lon":c["lon"]}
                                      for c in cam_data]))
         else:
-            st.info("Configure cameras above and click **Run GNN Fusion**.")
+            st.info("Configure cameras on the left and click **Run GNN Fusion**.")
             st.markdown("""
 **How it works:**
 
@@ -1013,7 +1006,7 @@ with tab_live:
                               key="live_start", **S,
                               disabled=st.session_state["stream_running"] or no_source)
 
-    with st.container():
+    with col_r:
         if not start and not st.session_state["stream_running"]:
             empty_state("live", "Live monitor is idle",
                         "Choose a feed on the left and start monitoring. With no CCTV available, "
