@@ -337,7 +337,7 @@ def _render_traffic_metric(col, label_md, v):
 
 def settings_panel(key_prefix):
     """Renders model + YOLO settings inside a tab's left column."""
-    st.markdown("##### :material/settings: Model")
+    st.markdown("#### :material/settings: Model Settings")
     clip_len = st.slider("Clip length",      4,  24, 12, key=f"{key_prefix}_clip",
                          help="Number of frames per training clip")
     fps_keep = st.slider("Frame subsampling", 1, 10,  5, key=f"{key_prefix}_fps",
@@ -346,8 +346,9 @@ def settings_panel(key_prefix):
                                 key=f"{key_prefix}_rsz")
     use_flow = st.checkbox("Optical flow channel", value=True, key=f"{key_prefix}_flow")
     epochs   = st.slider("Training epochs",  5,  50, 15, key=f"{key_prefix}_ep")
+    return clip_len, fps_keep, resize_h, use_flow, epochs
 
-    st.markdown("##### :material/manage_search: Detection (YOLO11)")
+    st.markdown("#### :material/manage_search: YOLO11 Detection")
     use_yolo  = st.checkbox("Enable YOLO11", value=True, key=f"{key_prefix}_yolo")
     yolo_conf = st.slider("Confidence threshold", 0.1, 0.9, 0.3,
                           key=f"{key_prefix}_conf", disabled=not use_yolo)
@@ -355,8 +356,7 @@ def settings_panel(key_prefix):
                              ["n — nano (fastest)", "s — small", "m — medium"],
                              index=0, key=f"{key_prefix}_sz",
                              disabled=not use_yolo)[0]
-
-    return clip_len, fps_keep, resize_h, use_flow, epochs, use_yolo, yolo_conf, yolo_size
+    return use_yolo, yolo_conf, yolo_size
 
 
 def show_vehicle_counts(unique_counts, counts_per_frame, summary):
@@ -729,69 +729,53 @@ st.markdown("""
 Path("data/videos").mkdir(parents=True, exist_ok=True)
 
 
-# ── Video Link ────────────────────────────────────────────────
-with tab_link:
-    col_l, col_r = st.columns([1, 2], gap="large")
+# ── YouTube ───────────────────────────────────────────────────
+with tab_yt:
+    col_l, col_r = st.columns([1, 2])
     with col_l:
-        with st.container(border=True):
-            st.markdown("#### :material/link: Video source")
-            link_url = st.text_input("Video link", key="link_url",
-                                     placeholder="Paste a video link  ·  https://…",
-                                     label_visibility="collapsed")
-            link_ok = is_valid_link(link_url)
-            link_chip(link_url)
-            link_q = st.select_slider("Quality", [360, 480, 720], value=480,
-                                      format_func=lambda h: f"{h}p", key="link_q",
-                                      help="Lower quality downloads and analyses faster.")
-            run_link = st.button(":material/bolt: Fetch & analyze", type="primary",
-                                 key="run_link", disabled=not link_ok, **S)
+        st.markdown("#### :material/link: Video Source")
+        yt_url  = st.text_input("YouTube URL",
+                                placeholder="https://www.youtube.com/watch?v=…",
+                                key="yt_url")
+        yt_name = st.text_input("Save as", placeholder="traffic_video", key="yt_name")
+        yt_res  = st.select_slider("Resolution", [360, 480, 720], value=480, key="yt_res")
 
-            with st.expander(":material/tune: Options & model settings"):
-                link_name = st.text_input("Save as", placeholder="traffic_video", key="link_name",
-                                          help="File name used in the library (optional).")
-                st.markdown("---")
-                clip_len, fps_keep, resize_h, use_flow, epochs, use_yolo, yolo_conf, yolo_size = \
-                    settings_panel("lk")
+        st.markdown("---")
+        clip_len, fps_keep, resize_h, use_flow, epochs, use_yolo, yolo_conf, yolo_size = \
+            settings_panel("yt")
 
-            saved = sorted(list(Path("data/videos").glob("*.mp4")) +
-                           list(Path("data/videos").glob("*.avi")) +
-                           list(Path("data/videos").glob("*.webm")) +
-                           list(Path("data/videos").glob("*.mkv")))
-            with st.expander(f":material/folder_open: Library · {len(saved)} saved"):
-                if saved:
-                    lib_pick = st.selectbox("Saved videos", saved, key="lib_pick",
-                                            format_func=lambda p: p.name,
-                                            label_visibility="collapsed")
-                    c_a, c_b = st.columns(2)
-                    show_saved = c_a.button("Preview", key="lib_prev", **S)
-                    run_saved  = c_b.button("Analyze", key="run_saved", type="primary", **S)
-                else:
-                    st.caption("Fetched videos are saved here for reuse.")
-                    lib_pick, show_saved, run_saved = None, False, False
+        run_yt = st.button(":material/download: Download & Predict", type="primary", key="run_yt",
+                           use_container_width=True)
+
+        saved = list(Path("data/videos").glob("*.mp4")) + \
+                list(Path("data/videos").glob("*.avi"))
+        if saved:
+            st.markdown("---")
+            st.markdown("##### :material/folder_open: Saved videos")
+            for v in saved:
+                if st.button(f":material/play_arrow: {v.name}", key=f"prev_{v.name}", use_container_width=True):
+                    st.session_state["yt_path"] = str(v)
 
     with col_r:
-        job_path = None
-        if run_link:
-            with st.spinner("Fetching video…"):
-                try:
-                    job_path = fetch_video(link_url, "data/videos",
-                                           (link_name or "").strip() or None, link_q)
-                    st.success(f"Video ready · {Path(job_path).name}")
-                except Exception as e:
-                    st.error(str(e))
-        elif run_saved and lib_pick:
-            job_path = str(lib_pick)
-        elif show_saved and lib_pick:
-            st.session_state["link_path"] = str(lib_pick)
+        Path("data/videos").mkdir(parents=True, exist_ok=True)
+        vpath = st.session_state.get("yt_path")
 
-        if job_path:
-            st.session_state["link_path"] = job_path
-        vpath = st.session_state.get("link_path")
+        if run_yt:
+            if not yt_url.strip():
+                st.warning("Enter a YouTube URL.")
+            else:
+                with st.spinner("Downloading…"):
+                    try:
+                        vpath = download_video(yt_url.strip(), "data/videos",
+                                               yt_name.strip() or None, yt_res)
+                        st.session_state["yt_path"] = vpath
+                        st.success(f"Downloaded: {Path(vpath).name}")
+                    except Exception as e:
+                        st.error(f"Download failed: {e}"); vpath = None
 
         if vpath and Path(vpath).exists():
-            st.markdown(f"#### :material/movie: {Path(vpath).name}")
             st.video(vpath)
-            if job_path:
+            if run_yt:
                 st.divider()
                 run_video_pipeline(vpath, clip_len, fps_keep, resize_h,
                                    use_flow, use_yolo, yolo_conf, yolo_size, epochs)
@@ -804,25 +788,23 @@ with tab_link:
 
 # ── Upload ────────────────────────────────────────────────────
 with tab_upload:
-    col_l, col_r = st.columns([1, 2], gap="large")
+    col_l, col_r = st.columns([1, 2])
     with col_l:
-        with st.container(border=True):
-            st.markdown("#### :material/upload_file: Upload a video file")
-            vid_file = st.file_uploader("Choose a file (.mp4 · .avi · .mov)",
-                                        type=["mp4", "avi", "mov"], key="up_file")
-            run_up = st.button(":material/play_arrow: Run prediction", type="primary", key="run_up",
-                               disabled=vid_file is None, **S)
-            with st.expander(":material/tune: Model settings"):
-                clip_len, fps_keep, resize_h, use_flow, epochs, use_yolo, yolo_conf, yolo_size = \
-                    settings_panel("up")
+        st.markdown("#### :material/upload_file: Upload a Video File")
+        vid_file = st.file_uploader("Choose file (.mp4 · .avi · .mov)",
+                                    type=["mp4","avi","mov"], key="up_file")
+        st.markdown("---")
+        clip_len, fps_keep, resize_h, use_flow, epochs, use_yolo, yolo_conf, yolo_size = \
+            settings_panel("up")
+        run_up = st.button(":material/play_arrow: Run Prediction", type="primary", key="run_up",
+                           use_container_width=True, disabled=vid_file is None)
 
-    with col_r:
+    with st.container():
         if vid_file is None:
             empty_state("upload", "Drop in a traffic clip",
                         "Upload a recording from your own camera or archive and run the full pipeline on it.",
                         ["Upload", "Detect", "Forecast"])
         else:
-            st.markdown(f"#### :material/movie: {vid_file.name}")
             st.video(vid_file)
             if run_up:
                 sfx = Path(vid_file.name).suffix
@@ -837,29 +819,36 @@ with tab_upload:
 # ── Network Fusion ────────────────────────────────────────────
 # ── GNN Fusion ────────────────────────────────────────────────
 with tab_gnn:
-    col_l, col_r = st.columns([1, 2])
-    with col_l:
+    c_setup, c_cams = st.columns([1, 3])
+    with c_setup.container(border=True):
         st.markdown("#### :material/hub: Road Network Setup")
         st.caption("Each camera = node. Cameras within the distance threshold = connected.")
         n_cams   = st.slider("Number of cameras", 2, 6, 3, key="gnn_n")
         max_dist = st.slider("Connection threshold (km)", 0.5, 10.0, 2.0, key="gnn_d")
 
-        st.markdown("---")
-        cam_data = []
-        for i in range(n_cams):
-            with st.expander(f":material/videocam: Camera {i+1}", expanded=(i == 0)):
-                lat  = st.number_input("Latitude",  value=round(28.61+i*0.015,4),
-                                       key=f"lat{i}", format="%.4f")
-                lon  = st.number_input("Longitude", value=round(77.20+i*0.015,4),
-                                       key=f"lon{i}", format="%.4f")
-                dens = st.slider("Current density", 0.0, 1.0, round(0.2+i*0.2,1),
-                                 key=f"dens{i}", step=0.05)
-                cam_data.append({"lat":lat,"lon":lon,"density":dens})
+    cam_data = []
+    with c_cams.container(border=True):
+        st.markdown("#### :material/videocam: Cameras")
+        per_row = 3
+        for r0 in range(0, n_cams, per_row):
+            row_cols = st.columns(per_row)
+            for j in range(per_row):
+                i = r0 + j
+                if i >= n_cams:
+                    break
+                with row_cols[j].expander(f":material/videocam: Camera {i+1}", expanded=(i == 0)):
+                    lat  = st.number_input("Latitude",  value=round(28.61+i*0.015,4),
+                                           key=f"lat{i}", format="%.4f")
+                    lon  = st.number_input("Longitude", value=round(77.20+i*0.015,4),
+                                           key=f"lon{i}", format="%.4f")
+                    dens = st.slider("Current density", 0.0, 1.0, round(0.2+i*0.2,1),
+                                     key=f"dens{i}", step=0.05)
+                    cam_data.append({"lat":lat,"lon":lon,"density":dens})
 
         run_gnn = st.button(":material/play_arrow: Run GNN Fusion", type="primary", key="run_gnn",
-                            **S)
+                            use_container_width=True)
 
-    with col_r:
+    with st.container():
         if run_gnn:
             locs       = [{"lat":c["lat"],"lon":c["lon"]} for c in cam_data]
             raw_dens   = [c["density"] for c in cam_data]
@@ -908,7 +897,7 @@ with tab_gnn:
                 st.map(pd.DataFrame([{"lat":c["lat"],"lon":c["lon"]}
                                      for c in cam_data]))
         else:
-            st.info("Configure cameras on the left and click **Run GNN Fusion**.")
+            st.info("Configure cameras above and click **Run GNN Fusion**.")
             st.markdown("""
 **How it works:**
 
@@ -930,7 +919,7 @@ LIVE_SRC = {
 }
 
 with tab_live:
-    col_l, col_r = st.columns([1, 3], gap="large")
+    col_l, col_r = st.columns([1, 3])
     with col_l:
         with st.container(border=True):
             st.markdown("#### :material/sensors: Feed source")
@@ -968,24 +957,26 @@ with tab_live:
             else:
                 cam_source = st.selectbox("Camera index", [0, 1, 2, 3], key="live_idx")
 
-            st.markdown("---")
-            st.markdown("##### :material/manage_search: Detection")
-            live_conf = st.slider("Confidence", 0.1, 0.9, 0.35, key="lconf",
-                                  help="YOLO11 confidence threshold")
-            live_maxv = st.slider("Max vehicles (→ density 1.0)", 5, 50, 20, key="lmaxv")
-            live_proc = st.slider("Detect every N frames", 1, 10, 3, key="lproc",
-                                  help="Higher = faster display, lower detection rate")
+        st.markdown("---")
+        st.markdown("#### :material/manage_search: Detection Settings")
+        live_conf = st.slider("YOLO11 confidence", 0.1, 0.9, 0.35, key="lconf")
+        live_maxv = st.slider("Max vehicles (→ density 1.0)", 5, 50, 20, key="lmaxv")
+        live_proc = st.slider("Detect every N frames", 1, 10, 3, key="lproc",
+                              help="Higher = faster display, lower detection rate")
+        # Duration removed — stream runs until Stop is pressed
 
-            with st.expander(":material/model_training: Online learning"):
-                use_online = st.checkbox("Enable adaptive retraining", value=False,
-                                         key="live_online",
-                                         help="Continuously fine-tunes the model on live detections")
-                online_update_every = st.slider("Update every N detections", 10, 100, 30,
-                                                key="live_ol_every", disabled=not use_online,
-                                                help="Lower = adapts faster but more compute")
-                if use_online:
-                    st.caption(f"Fine-tunes every {online_update_every} detections using a replay "
-                               "buffer. The learning rate stays small (1e-5) to avoid forgetting.")
+        # ── Feature C: online learning toggle ────────────────────────────
+        with st.expander(":material/model_training: Online Learning", expanded=False):
+            use_online = st.checkbox("Enable adaptive retraining", value=False,
+                                     key="live_online",
+                                     help="Continuously fine-tunes the model on live detections")
+            online_update_every = st.slider("Update every N detections", 10, 100, 30,
+                                            key="live_ol_every", disabled=not use_online,
+                                            help="Lower = adapts faster but more compute")
+            if use_online:
+                st.caption(":material/info: The model fine-tunes every "
+                           f"{online_update_every} frames using a replay buffer. "
+                           "Learning rate is kept small (1e-5) to avoid forgetting.")
 
             with st.expander(":material/notifications_active: Alert thresholds"):
                 st.caption("Alerts fire when these conditions are met.")
@@ -996,23 +987,18 @@ with tab_live:
                                         key="live_alert_spike",
                                         help="Rise over last 5 readings triggers a SPIKE alert")
 
-            if "stream_running" not in st.session_state:
-                st.session_state["stream_running"] = False
+        # ── Start button ─────────────────────────────────────────────────────
+        if "stream_running" not in st.session_state:
+            st.session_state["stream_running"] = False
 
-            if   src_kind == "link": no_source = not is_valid_link(live_link)
-            elif src_kind in ("file", "rtsp"): no_source = not cam_source
-            else: no_source = False
-            start = st.button(":material/play_circle: Start monitoring", type="primary",
-                              key="live_start", **S,
-                              disabled=st.session_state["stream_running"] or no_source)
+        no_source = (("Video File" in src_type or "loop" in src_type) and not cam_source)
+        start = st.button(":material/play_circle: Start Stream", type="primary",
+                          key="live_start", use_container_width=True,
+                          disabled=st.session_state["stream_running"] or no_source)
 
-    with col_r:
+    with st.container():
         if not start and not st.session_state["stream_running"]:
-            empty_state("live", "Live monitor is idle",
-                        "Choose a feed on the left and start monitoring. With no CCTV available, "
-                        "paste a traffic video link — it plays as a simulated live camera.",
-                        ["Pick a feed", "Start", "Watch live"])
-            st.markdown("")
+            st.info("Configure the source on the left and click **Start Stream**.")
             st.markdown("""
 | Source | Example |
 |--------|---------|
@@ -1033,35 +1019,13 @@ with tab_live:
                 if st.button(":material/stop_circle: Stop", key="live_stop", **S):
                     st.session_state["stream_running"] = False
                     st.rerun()
-            title_ph  = top_l.empty()
-            status_ph = st.empty()
 
-            # ── Resolve the source (link sources are resolved here, once) ─────
-            src_label, resolved_live = "", False
-            if src_kind == "link":
-                cache = st.session_state.setdefault("live_resolved", {})
-                key   = (live_link.strip(), live_q)
-                try:
-                    if key not in cache:
-                        with st.spinner("Connecting to the video link…"):
-                            cache[key] = resolve_stream(live_link, live_q)
-                    info          = cache[key]
-                    cam_source    = info["url"]
-                    resolved_live = bool(info["is_live"])
-                    use_vid_loop  = not resolved_live
-                    src_label     = info["title"]
-                except Exception as e:
-                    st.error(str(e))
-                    st.session_state["stream_running"] = False
-                    st.stop()
-
-            v_col, k_col = st.columns([3, 2], gap="medium")
-            frame_ph  = v_col.empty()
-            metric_ph = k_col.empty()
-            chart_c1, chart_c2 = st.columns(2)
-            chart_ph  = chart_c1.empty()   # density + smoothed line chart
-            vtype_ph  = chart_c2.empty()   # vehicle type bar chart over time
-            accuracy_ph = st.empty()       # live signal-quality tiles
+            status_ph   = st.empty()
+            frame_ph    = st.empty()
+            metric_ph   = st.empty()
+            chart_ph    = st.empty()   # density + smoothed line chart
+            vtype_ph    = st.empty()   # vehicle type bar chart over time
+            accuracy_ph = st.empty()   # live MAE / RMSE / MAPE
 
             # ── Flush stale __pycache__ FIRST so all new params are available ──
             import sys as _sys
